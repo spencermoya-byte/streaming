@@ -1,0 +1,891 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Stream Code</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #080a0f;
+      --surface: #0e1118;
+      --border: #1e2330;
+      --accent: #4fffb0;
+      --accent-dim: rgba(79, 255, 176, 0.12);
+      --accent-glow: rgba(79, 255, 176, 0.35);
+      --red: #ff4f6a;
+      --text: #e8eaf0;
+      --muted: #5a6070;
+      --card-hover: #131620;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Syne', sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      overflow-x: hidden;
+    }
+
+    /* Ambient background */
+    body::before {
+      content: '';
+      position: fixed;
+      top: -40%;
+      left: -20%;
+      width: 80%;
+      height: 80%;
+      background: radial-gradient(ellipse, rgba(79,255,176,0.04) 0%, transparent 70%);
+      pointer-events: none;
+      z-index: 0;
+    }
+    body::after {
+      content: '';
+      position: fixed;
+      bottom: -30%;
+      right: -10%;
+      width: 60%;
+      height: 60%;
+      background: radial-gradient(ellipse, rgba(79,100,255,0.05) 0%, transparent 70%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 480px;
+      position: relative;
+      z-index: 1;
+    }
+
+    /* Header */
+    .header {
+      text-align: center;
+      margin-bottom: 40px;
+      animation: fadeDown 0.6s ease both;
+    }
+    .header .eyebrow {
+      font-family: 'DM Mono', monospace;
+      font-size: 11px;
+      letter-spacing: 0.2em;
+      color: var(--accent);
+      text-transform: uppercase;
+      margin-bottom: 10px;
+      opacity: 0.8;
+    }
+    .header h1 {
+      font-size: 32px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      line-height: 1.1;
+    }
+    .header h1 span {
+      color: var(--accent);
+    }
+    .header p {
+      margin-top: 10px;
+      font-size: 14px;
+      color: var(--muted);
+      font-weight: 400;
+      line-height: 1.6;
+    }
+
+    /* Step indicator */
+    .steps {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      margin-bottom: 32px;
+      animation: fadeDown 0.6s 0.1s ease both;
+    }
+    .step-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--border);
+      transition: all 0.3s ease;
+    }
+    .step-dot.active {
+      background: var(--accent);
+      box-shadow: 0 0 8px var(--accent-glow);
+      width: 20px;
+      border-radius: 3px;
+    }
+    .step-dot.done {
+      background: rgba(79,255,176,0.4);
+    }
+
+    /* Cards / panels */
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 28px;
+      animation: fadeUp 0.5s ease both;
+      display: none;
+    }
+    .panel.active { display: block; }
+
+    .panel-label {
+      font-family: 'DM Mono', monospace;
+      font-size: 10px;
+      letter-spacing: 0.18em;
+      color: var(--muted);
+      text-transform: uppercase;
+      margin-bottom: 16px;
+    }
+
+    /* Person grid */
+    .person-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .person-btn {
+      background: transparent;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 12px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      color: var(--text);
+      font-family: 'Syne', sans-serif;
+    }
+    .person-btn:hover {
+      background: var(--card-hover);
+      border-color: rgba(79,255,176,0.3);
+      transform: translateY(-1px);
+    }
+    .person-btn.selected {
+      background: var(--accent-dim);
+      border-color: var(--accent);
+      box-shadow: 0 0 16px var(--accent-glow);
+    }
+    .person-avatar {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      font-weight: 700;
+    }
+    .person-name {
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    /* Service grid */
+    .service-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 10px;
+    }
+    .service-btn {
+      background: transparent;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 0;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      color: var(--text);
+      font-family: 'Syne', sans-serif;
+      overflow: hidden;
+    }
+    .service-btn:hover {
+      border-color: rgba(79,255,176,0.4);
+      transform: translateY(-2px);
+      box-shadow: 0 6px 20px rgba(0,0,0,0.4);
+    }
+    .service-btn.selected {
+      border-color: var(--accent);
+      box-shadow: 0 0 16px var(--accent-glow);
+    }
+    .service-logo-wrap {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 64px;
+      padding: 12px 10px;
+      border-radius: 11px;
+      transition: opacity 0.2s ease;
+    }
+    .service-logo-wrap svg {
+      max-width: 100%;
+      max-height: 28px;
+      width: auto;
+      height: auto;
+    }
+    .service-btn.selected .service-logo-wrap {
+      opacity: 1;
+    }
+    .service-name {
+      font-size: 11px;
+      font-weight: 600;
+      text-align: center;
+      color: var(--muted);
+    }
+    .service-btn.selected .service-name {
+      color: var(--accent);
+    }
+
+    /* Action button */
+    .action-btn {
+      width: 100%;
+      margin-top: 20px;
+      padding: 16px;
+      background: var(--accent);
+      color: #000;
+      border: none;
+      border-radius: 12px;
+      font-family: 'Syne', sans-serif;
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+    .action-btn:hover {
+      background: #6fffbf;
+      transform: translateY(-1px);
+      box-shadow: 0 8px 24px rgba(79,255,176,0.3);
+    }
+    .action-btn:disabled {
+      opacity: 0.3;
+      cursor: not-allowed;
+      transform: none;
+      box-shadow: none;
+    }
+    .action-btn.secondary {
+      background: transparent;
+      color: var(--muted);
+      border: 1px solid var(--border);
+      margin-top: 10px;
+      font-weight: 600;
+    }
+    .action-btn.secondary:hover {
+      background: var(--card-hover);
+      color: var(--text);
+      box-shadow: none;
+    }
+
+    /* Waiting state */
+    .waiting-panel {
+      text-align: center;
+    }
+    .waiting-ring {
+      width: 80px;
+      height: 80px;
+      margin: 0 auto 24px;
+      position: relative;
+    }
+    .waiting-ring svg {
+      width: 100%;
+      height: 100%;
+      transform: rotate(-90deg);
+    }
+    .waiting-ring .track {
+      fill: none;
+      stroke: var(--border);
+      stroke-width: 3;
+    }
+    .waiting-ring .progress {
+      fill: none;
+      stroke: var(--accent);
+      stroke-width: 3;
+      stroke-linecap: round;
+      stroke-dasharray: 226;
+      stroke-dashoffset: 226;
+      transition: stroke-dashoffset 1s linear;
+      filter: drop-shadow(0 0 4px var(--accent));
+    }
+    .waiting-ring .pulse-dot {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 12px;
+      height: 12px;
+      background: var(--accent);
+      border-radius: 50%;
+      animation: pulse 2s ease infinite;
+      box-shadow: 0 0 12px var(--accent-glow);
+    }
+
+    .waiting-title {
+      font-size: 20px;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+    .waiting-sub {
+      font-size: 13px;
+      color: var(--muted);
+      line-height: 1.6;
+    }
+    .waiting-sub strong {
+      color: var(--accent);
+      font-weight: 600;
+    }
+    .timer-text {
+      font-family: 'DM Mono', monospace;
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 16px;
+    }
+    .timer-text span {
+      color: var(--text);
+    }
+
+    /* Code display */
+    .code-panel {
+      text-align: center;
+    }
+    .code-success-icon {
+      font-size: 36px;
+      margin-bottom: 12px;
+      animation: popIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275) both;
+    }
+    .code-label {
+      font-family: 'DM Mono', monospace;
+      font-size: 11px;
+      letter-spacing: 0.2em;
+      color: var(--accent);
+      text-transform: uppercase;
+      margin-bottom: 16px;
+    }
+    .code-display {
+      background: var(--bg);
+      border: 1px solid var(--accent);
+      border-radius: 12px;
+      padding: 20px;
+      margin: 0 auto 16px;
+      box-shadow: 0 0 24px rgba(79,255,176,0.1), inset 0 0 24px rgba(79,255,176,0.03);
+    }
+    .code-value {
+      font-family: 'DM Mono', monospace;
+      font-size: 42px;
+      font-weight: 500;
+      letter-spacing: 0.12em;
+      color: var(--accent);
+      text-shadow: 0 0 20px var(--accent-glow);
+      animation: popIn 0.5s 0.1s cubic-bezier(0.175, 0.885, 0.32, 1.275) both;
+    }
+    .code-service-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--accent-dim);
+      border: 1px solid rgba(79,255,176,0.2);
+      border-radius: 20px;
+      padding: 4px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--accent);
+      margin-bottom: 20px;
+    }
+    .code-expiry {
+      font-family: 'DM Mono', monospace;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .code-expiry.warning { color: var(--red); }
+
+    /* Copy button */
+    .copy-btn {
+      width: 100%;
+      padding: 14px;
+      background: var(--accent-dim);
+      color: var(--accent);
+      border: 1px solid rgba(79,255,176,0.3);
+      border-radius: 12px;
+      font-family: 'Syne', sans-serif;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      margin-bottom: 10px;
+    }
+    .copy-btn:hover {
+      background: rgba(79,255,176,0.18);
+    }
+    .copy-btn.copied {
+      background: rgba(79,255,176,0.2);
+      color: var(--accent);
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 32px;
+      left: 50%;
+      transform: translateX(-50%) translateY(80px);
+      background: var(--surface);
+      border: 1px solid var(--accent);
+      border-radius: 10px;
+      padding: 10px 20px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--accent);
+      z-index: 100;
+      transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+      white-space: nowrap;
+    }
+    .toast.show {
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Summary bar */
+    .summary-bar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 14px;
+      margin-bottom: 20px;
+      font-size: 13px;
+    }
+    .summary-bar .chip {
+      background: var(--accent-dim);
+      border: 1px solid rgba(79,255,176,0.2);
+      color: var(--accent);
+      border-radius: 6px;
+      padding: 2px 8px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .summary-bar .arrow {
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    /* Animations */
+    @keyframes fadeDown {
+      from { opacity: 0; transform: translateY(-12px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(12px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes pulse {
+      0%, 100% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+      50%       { transform: translate(-50%, -50%) scale(1.4); opacity: 0.6; }
+    }
+    @keyframes popIn {
+      from { opacity: 0; transform: scale(0.8); }
+      to   { opacity: 1; transform: scale(1); }
+    }
+
+    /* Divider */
+    .divider {
+      height: 1px;
+      background: var(--border);
+      margin: 20px 0;
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+
+  <div class="header">
+    <div class="eyebrow">Family Access</div>
+    <h1>Stream<span>Code</span></h1>
+    <p>Get your login code sent directly to you — no waiting, no asking.</p>
+  </div>
+
+  <!-- Step dots -->
+  <div class="steps" id="stepDots">
+    <div class="step-dot active" id="dot0"></div>
+    <div class="step-dot" id="dot1"></div>
+    <div class="step-dot" id="dot2"></div>
+    <div class="step-dot" id="dot3"></div>
+  </div>
+
+  <!-- Step 1: Select Person -->
+  <div class="panel active" id="step-person">
+    <div class="panel-label">Who are you?</div>
+    <div class="person-grid" id="personGrid">
+      <!-- Populated by JS -->
+    </div>
+    <button class="action-btn" id="personNext" disabled onclick="goToStep(2)">
+      Continue →
+    </button>
+  </div>
+
+  <!-- Step 2: Select Service -->
+  <div class="panel" id="step-service">
+    <div class="panel-label">Which platform?</div>
+    <div class="service-grid" id="serviceGrid">
+      <!-- Populated by JS -->
+    </div>
+    <button class="action-btn" id="serviceNext" disabled onclick="submitClaim()">
+      Request Code →
+    </button>
+    <button class="action-btn secondary" onclick="goToStep(1)">← Back</button>
+  </div>
+
+  <!-- Step 3: Waiting -->
+  <div class="panel" id="step-waiting">
+    <div class="waiting-panel">
+      <div class="waiting-ring">
+        <svg viewBox="0 0 80 80">
+          <circle class="track" cx="40" cy="40" r="36"/>
+          <circle class="progress" id="waitProgress" cx="40" cy="40" r="36"/>
+        </svg>
+        <div class="pulse-dot"></div>
+      </div>
+
+      <div id="waitSummary" class="summary-bar" style="justify-content:center;">
+        <span class="chip" id="waitPersonChip"></span>
+        <span class="arrow">→</span>
+        <span class="chip" id="waitServiceChip"></span>
+      </div>
+
+      <div class="waiting-title">Watching for your code</div>
+      <div class="waiting-sub">
+        Go to <strong id="waitServiceName"></strong> and request your login code now.<br/>
+        It'll appear here the moment it arrives.
+      </div>
+      <div class="timer-text">Expires in <span id="timerDisplay">10:00</span></div>
+
+      <button class="action-btn secondary" style="margin-top:24px;" onclick="cancelClaim()">Cancel</button>
+    </div>
+  </div>
+
+  <!-- Step 4: Code Ready -->
+  <div class="panel" id="step-code">
+    <div class="code-panel">
+      <div class="code-success-icon">✦</div>
+      <div class="code-label">Your code is ready</div>
+
+      <div id="codeSummary" class="summary-bar" style="justify-content:center;">
+        <span class="chip" id="codePersonChip"></span>
+        <span class="arrow">→</span>
+        <span class="chip" id="codeServiceChip"></span>
+      </div>
+
+      <div class="code-display">
+        <div class="code-value" id="codeValue">——</div>
+      </div>
+
+      <div class="code-expiry" id="codeExpiry">Valid for a few minutes — use it quickly</div>
+
+      <button class="copy-btn" id="copyBtn" onclick="copyCode()">Copy Code</button>
+      <button class="action-btn secondary" onclick="resetAll()">Request Another →</button>
+    </div>
+  </div>
+
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast">Copied!</div>
+
+<script>
+  // ─── CONFIG ─────────────────────────────────────────────────────────────────
+  const FAMILY = [
+    { name: 'Mom',       emoji: '👩', color: '#ff8fa3' },
+    { name: 'Dad',       emoji: '👨', color: '#80b3ff' },
+    { name: 'Nick',      emoji: '🧑', color: '#ffd080' },
+    { name: 'Catherine', emoji: '👧', color: '#b8a0ff' },
+    { name: 'Spencer',   emoji: '😎', color: '#4fffb0' },
+  ];
+
+  const SERVICES = [
+    { name: 'Netflix',    id: 'netflix',   bg: '#141414' },
+    { name: 'Hulu',       id: 'hulu',      bg: '#0f0f0f' },
+    { name: 'Disney+',    id: 'disney',    bg: '#0a1628' },
+    { name: 'Max',        id: 'max',       bg: '#00071a' },
+    { name: 'Peacock',    id: 'peacock',   bg: '#111111' },
+    { name: 'Apple TV+',  id: 'appletv',   bg: '#000000' },
+    { name: 'Spotify',    id: 'spotify',   bg: '#121212' },
+    { name: 'Prime Video',id: 'amazon',    bg: '#0f171e' },
+    { name: 'Paramount+', id: 'paramount', bg: '#0a0a2a' },
+  ];
+
+  function getServiceLogo(id) {
+    const logos = {
+      netflix: '<svg viewBox="0 0 50 85" xmlns="http://www.w3.org/2000/svg" height="34"><path d="M0 0h12.5v85H0zm37.5 0H50v85H37.5zM0 0l50 85H37.5L0 12.75z" fill="#E50914"/></svg>',
+      hulu: '<svg viewBox="0 0 100 35" xmlns="http://www.w3.org/2000/svg" height="28"><rect x="0" y="0" width="22" height="35" rx="3" fill="#3DBB3D"/><rect x="26" y="14" width="22" height="21" rx="3" fill="#3DBB3D"/><rect x="52" y="0" width="22" height="35" rx="3" fill="#3DBB3D"/><rect x="78" y="0" width="22" height="21" rx="3" fill="#3DBB3D"/></svg>',
+      disney: '<svg viewBox="0 0 130 32" xmlns="http://www.w3.org/2000/svg" height="26"><text x="0" y="26" font-family="Arial Black,sans-serif" font-size="24" font-weight="900" fill="#0063e5">Disney+</text></svg>',
+      max: '<svg viewBox="0 0 80 30" xmlns="http://www.w3.org/2000/svg" height="26"><text x="40" y="24" font-family="Arial Black,sans-serif" font-size="26" font-weight="900" fill="white" text-anchor="middle">max</text></svg>',
+      peacock: '<svg viewBox="0 0 110 30" xmlns="http://www.w3.org/2000/svg" height="24"><text x="0" y="23" font-family="Arial,sans-serif" font-size="20" font-weight="700" fill="white">Peacock</text></svg>',
+      appletv: '<svg viewBox="0 0 120 30" xmlns="http://www.w3.org/2000/svg" height="24"><text x="0" y="22" font-family="Helvetica,sans-serif" font-size="16" font-weight="500" fill="white">Apple TV+</text></svg>',
+      spotify: '<svg viewBox="0 0 110 30" xmlns="http://www.w3.org/2000/svg" height="28"><circle cx="15" cy="15" r="15" fill="#1DB954"/><path d="M8 10.5c4.5-1.4 9.5-1.4 14 0M7 14.5c5.5-1.7 11.5-1.7 17 0M8 18.5c4-1.2 9-1.2 13 0" stroke="black" stroke-width="2" stroke-linecap="round" fill="none"/><text x="34" y="21" font-family="Arial,sans-serif" font-size="16" font-weight="700" fill="white">Spotify</text></svg>',
+      amazon: '<svg viewBox="0 0 110 32" xmlns="http://www.w3.org/2000/svg" height="28"><text x="0" y="13" font-family="Arial,sans-serif" font-size="11" fill="#00a8e1">prime</text><text x="0" y="28" font-family="Arial,sans-serif" font-size="14" font-weight="700" fill="white">video</text></svg>',
+      paramount: '<svg viewBox="0 0 140 30" xmlns="http://www.w3.org/2000/svg" height="24"><text x="0" y="22" font-family="Arial Black,sans-serif" font-size="16" font-weight="900" fill="#0064FF">PARAMOUNT+</text></svg>',
+    };
+    return logos[id] || '';
+  }
+
+  // How long to wait for a code (seconds)
+  const CLAIM_TIMEOUT = 600;
+
+  // ─── STATE ───────────────────────────────────────────────────────────────────
+  let selectedPerson  = null;
+  let selectedService = null;
+  let timerInterval   = null;
+  let pollInterval    = null;
+  let timeLeft        = CLAIM_TIMEOUT;
+  let currentClaimId  = null;
+  let currentCode     = null;
+
+  // ─── INIT ────────────────────────────────────────────────────────────────────
+  function init() {
+    // Build person grid
+    const pg = document.getElementById('personGrid');
+    FAMILY.forEach(function(p, i) {
+      const btn = document.createElement('button');
+      btn.className = 'person-btn';
+      const avatar = document.createElement('div');
+      avatar.className = 'person-avatar';
+      avatar.style.background = p.color + '22';
+      avatar.style.color = p.color;
+      avatar.textContent = p.emoji;
+      const nameEl = document.createElement('div');
+      nameEl.className = 'person-name';
+      nameEl.textContent = p.name;
+      btn.appendChild(avatar);
+      btn.appendChild(nameEl);
+      btn.onclick = function() { selectPerson(i, btn); };
+      pg.appendChild(btn);
+    });
+
+    // Build service grid
+    const sg = document.getElementById('serviceGrid');
+    SERVICES.forEach(function(s, i) {
+      const btn = document.createElement('button');
+      btn.className = 'service-btn';
+      const wrap = document.createElement('div');
+      wrap.className = 'service-logo-wrap';
+      wrap.style.background = s.bg;
+      wrap.innerHTML = getServiceLogo(s.id);
+      btn.appendChild(wrap);
+      btn.onclick = function() { selectService(i, btn); };
+      sg.appendChild(btn);
+    });
+  }
+
+  // ─── SELECTION ───────────────────────────────────────────────────────────────
+  function selectPerson(idx, btn) {
+    selectedPerson = idx;
+    document.querySelectorAll('.person-btn').forEach(b => b.classList.remove('selected'));
+    btn.classList.add('selected');
+    document.getElementById('personNext').disabled = false;
+  }
+
+  function selectService(idx, btn) {
+    selectedService = idx;
+    document.querySelectorAll('.service-btn').forEach(b => b.classList.remove('selected'));
+    btn.classList.add('selected');
+    document.getElementById('serviceNext').disabled = false;
+  }
+
+  // ─── NAVIGATION ──────────────────────────────────────────────────────────────
+  function goToStep(step) {
+    document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+    const panels = ['', 'step-person', 'step-service', 'step-waiting', 'step-code'];
+    document.getElementById(panels[step]).classList.add('active');
+    updateDots(step - 1);
+  }
+
+  function updateDots(active) {
+    for (let i = 0; i < 4; i++) {
+      const dot = document.getElementById(`dot${i}`);
+      dot.classList.remove('active', 'done');
+      if (i < active) dot.classList.add('done');
+      else if (i === active) dot.classList.add('active');
+    }
+  }
+
+  // ─── CLAIM ───────────────────────────────────────────────────────────────────
+  function submitClaim() {
+    if (selectedPerson === null || selectedService === null) return;
+
+    const person  = FAMILY[selectedPerson];
+    const service = SERVICES[selectedService];
+
+    // Populate waiting panel
+    document.getElementById('waitPersonChip').textContent  = person.name;
+    document.getElementById('waitServiceChip').textContent = service.name;
+    document.getElementById('waitServiceName').textContent = service.name;
+
+    goToStep(3);
+    startTimer();
+    startPolling(person, service);
+  }
+
+  function startTimer() {
+    timeLeft = CLAIM_TIMEOUT;
+    updateTimerDisplay();
+    updateProgressRing(1);
+
+    timerInterval = setInterval(() => {
+      timeLeft--;
+      updateTimerDisplay();
+      updateProgressRing(timeLeft / CLAIM_TIMEOUT);
+
+      if (timeLeft <= 0) {
+        clearInterval(timerInterval);
+        clearInterval(pollInterval);
+        showToast('⏱ Claim expired — try again');
+        resetAll();
+      }
+    }, 1000);
+  }
+
+  function updateTimerDisplay() {
+    const m = Math.floor(timeLeft / 60).toString().padStart(2, '0');
+    const s = (timeLeft % 60).toString().padStart(2, '0');
+    document.getElementById('timerDisplay').textContent = `${m}:${s}`;
+  }
+
+  function updateProgressRing(fraction) {
+    const circumference = 226;
+    const offset = circumference * (1 - fraction);
+    document.getElementById('waitProgress').style.strokeDashoffset = offset;
+  }
+
+  // ─── POLLING ─────────────────────────────────────────────────────────────────
+  // This function calls the Pi's backend API to check if a code has arrived.
+  // Replace the URL with your Pi's local IP, e.g. http://192.168.1.50:3000
+  async function startPolling(person, service) {
+    const PI_URL = window.location.origin; // Uses same server in production
+
+    // Register the claim with the server
+    try {
+      await fetch(`${PI_URL}/api/claim`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ person: person.name, service: service.id })
+      });
+    } catch (e) {
+      // Server not connected yet — demo mode below
+    }
+
+    // Poll every 3 seconds
+    pollInterval = setInterval(async () => {
+      try {
+        const res  = await fetch(`${PI_URL}/api/code?person=${encodeURIComponent(person.name)}&service=${service.id}`);
+        const data = await res.json();
+        if (data.code) {
+          clearInterval(timerInterval);
+          clearInterval(pollInterval);
+          showCode(data.code, service);
+        }
+      } catch (e) {
+        // Server offline — in demo mode, simulate a code after 5s
+      }
+    }, 3000);
+
+    // ── DEMO MODE ──
+    // Remove this block once the Pi server is running.
+    // Simulates a code arriving after 5 seconds for UI testing.
+    setTimeout(() => {
+      if (document.getElementById('step-waiting').classList.contains('active')) {
+        clearInterval(timerInterval);
+        clearInterval(pollInterval);
+        showCode('847291', service);
+      }
+    }, 5000);
+  }
+
+  // ─── CODE DISPLAY ─────────────────────────────────────────────────────────────
+  function showCode(code, service) {
+    currentCode = code;
+    const person = FAMILY[selectedPerson];
+
+    document.getElementById('codePersonChip').textContent  = person.name;
+    document.getElementById('codeServiceChip').textContent = service.name;
+    document.getElementById('codeValue').textContent       = code;
+
+    goToStep(4);
+
+    // Expiry countdown (most services give ~10 min)
+    let expiry = 600;
+    const expiryEl = document.getElementById('codeExpiry');
+    const expiryTimer = setInterval(() => {
+      expiry--;
+      const m = Math.floor(expiry / 60);
+      const s = expiry % 60;
+      expiryEl.textContent = `Expires in ${m}:${s.toString().padStart(2,'0')}`;
+      if (expiry <= 60) expiryEl.classList.add('warning');
+      if (expiry <= 0) {
+        clearInterval(expiryTimer);
+        expiryEl.textContent = 'Code expired — request a new one';
+      }
+    }, 1000);
+  }
+
+  // ─── COPY ─────────────────────────────────────────────────────────────────────
+  function copyCode() {
+    if (!currentCode) return;
+    navigator.clipboard.writeText(currentCode).then(() => {
+      const btn = document.getElementById('copyBtn');
+      btn.textContent = '✓ Copied!';
+      btn.classList.add('copied');
+      showToast('Code copied to clipboard');
+      setTimeout(() => {
+        btn.textContent = 'Copy Code';
+        btn.classList.remove('copied');
+      }, 2000);
+    });
+  }
+
+  // ─── RESET ───────────────────────────────────────────────────────────────────
+  function cancelClaim() {
+    clearInterval(timerInterval);
+    clearInterval(pollInterval);
+    goToStep(2);
+  }
+
+  function resetAll() {
+    clearInterval(timerInterval);
+    clearInterval(pollInterval);
+    selectedPerson  = null;
+    selectedService = null;
+    currentCode     = null;
+    document.querySelectorAll('.person-btn').forEach(b => b.classList.remove('selected'));
+    document.querySelectorAll('.service-btn').forEach(b => b.classList.remove('selected'));
+    document.getElementById('personNext').disabled  = true;
+    document.getElementById('serviceNext').disabled = true;
+    document.getElementById('codeExpiry').classList.remove('warning');
+    goToStep(1);
+  }
+
+  // ─── TOAST ───────────────────────────────────────────────────────────────────
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    setTimeout(() => t.classList.remove('show'), 2500);
+  }
+
+  init();
+</script>
+</body>
+</html>
